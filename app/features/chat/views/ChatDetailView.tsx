@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ChatMessages } from '@/features/chat/components/ChatMessages'
 import { ChatInputGroup } from '@/features/chat/components/ChatInputGroup'
 import { useMessagesQuery } from '../hooks/queries/useMessagesQuery'
-import { useChatInput } from '../hooks/useChatInput'
+import { useChatSubmit } from '../hooks/useChatSubmit'
 
 type ChatDetailViewProps = {
   conversationId: string
@@ -13,16 +13,12 @@ type ChatDetailViewProps = {
 
 export function ChatDetailView({ conversationId }: ChatDetailViewProps) {
   const { data = [] } = useMessagesQuery(conversationId)
-  const {
-    value,
-    setValue,
-    handleSubmit,
-    streamText,
-    isSaving,
-    isThinking,
-    isSending,
-  } = useChatInput(conversationId)
-
+  const { handleSubmit, streamText, isSaving, isThinking, isSending } =
+    useChatSubmit({
+      conversationId,
+      messages: data,
+    })
+  const [value, setValue] = useState('')
   const isSubmitDisabled = isSending || !value.trim()
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
@@ -55,7 +51,10 @@ export function ChatDetailView({ conversationId }: ChatDetailViewProps) {
         <ChatInputGroup
           value={value}
           onChange={setValue}
-          onSubmit={handleSubmit}
+          onSubmit={() => {
+            handleSubmit(value)
+            setValue('')
+          }}
           disabled={isSubmitDisabled}
         />
       </div>

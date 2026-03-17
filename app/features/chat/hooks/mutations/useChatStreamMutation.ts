@@ -4,13 +4,13 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { streamChatCompletions } from '@/features/chat/api'
-import type { ChatCompletionsRequestMessage } from '@/features/chat/chat-completions.types'
-
-import { useSaveMessageMutation } from './useSaveMessage'
+import type {
+  ChatCompletionsRequestMessage,
+  StreamingChatCompletionsResultEvent,
+} from '@/features/chat/chat-completions.types'
 
 interface ChatStreamParams {
   messages: ChatCompletionsRequestMessage[]
-  conversationId: string
 }
 
 type StreamStatus = 'idle' | 'thinking' | 'streaming'
@@ -19,29 +19,26 @@ export function useChatStreamMutation() {
   const [streamText, setStreamText] = useState('')
   const [streamStatus, setStreamStatus] = useState<StreamStatus>('idle')
 
-  const saveLocalMessageMutate = useSaveMessageMutation()
+  const resetStream = () => {
+    setStreamText('')
+    setStreamStatus('idle')
+  }
 
   const mutation = useMutation({
-    mutationFn: async ({ messages, conversationId }: ChatStreamParams) => {
-      let isStreamClosed = false
-
-      const closeStream = () => {
-        isStreamClosed = true
-        setStreamText('')
-        setStreamStatus('idle')
-      }
-
+    mutationFn: async ({
+      messages,
+    }: ChatStreamParams): Promise<
+      StreamingChatCompletionsResultEvent | undefined
+    > => {
       setStreamText('')
       setStreamStatus('thinking')
 
       try {
-        const finalResult = await streamChatCompletions({
+        return await streamChatCompletions({
           body: {
             messages,
           },
           onToken: (e) => {
-            if (isStreamClosed) return
-
             const chunk = e.message.content ?? ''
             if (chunk) {
               setStreamStatus((prev) =>
@@ -51,22 +48,17 @@ export function useChatStreamMutation() {
               setStreamText((prev) => prev + chunk)
             }
           },
-          onResult: (e) => {
-            closeStream()
-            saveLocalMessageMutate.mutate({
-              ...e.message,
-              conversationId,
-            })
+          onResult: () => {
+            setStreamStatus('idle')
           },
           onError: (e) => {
             console.error('stream error', e)
-            closeStream()
+            resetStream()
           },
         })
-
-        return finalResult
-      } finally {
-        closeStream()
+      } catch (error) {
+        resetStream()
+        throw error
       }
     },
   })
@@ -79,5 +71,6 @@ export function useChatStreamMutation() {
     streamStatus,
     isThinking,
     isStreaming,
+    resetStream,
   }
 }

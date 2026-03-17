@@ -1,12 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import { ChatInputGroup } from '../components/ChatInputGroup'
-import { useChatInput } from '../hooks/useChatInput'
 import { usePdfPanel } from '@/contexts/usePdfPanel'
 
 export function NewChatView() {
   const { url } = usePdfPanel()
-  const { value, setValue, handleSubmit } = useChatInput(url)
+  const [value, setValue] = useState('')
 
   const placeholder = !url
     ? '오른쪽에서 PDF를 업로드하면 채팅을 시작할 수 있어요.'
@@ -24,7 +24,7 @@ export function NewChatView() {
         <ChatInputGroup
           value={value}
           onChange={setValue}
-          onSubmit={handleSubmit}
+          onSubmit={() => {}}
           disabled={!url}
           placeholder={placeholder}
         />

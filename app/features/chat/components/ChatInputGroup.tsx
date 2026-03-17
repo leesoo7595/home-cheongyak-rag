@@ -12,7 +12,7 @@ import { ArrowUpIcon } from 'lucide-react'
 type ChatInputGroupProps = {
   value: string
   onChange: (value: string) => void
-  onSubmit: () => void
+  onSubmit: (value: string) => void
   disabled?: boolean
   placeholder?: string
 }
@@ -35,7 +35,7 @@ export function ChatInputGroup({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (!disabled && value.trim()) {
-        onSubmit()
+        onSubmit(value)
       }
     }
   }
@@ -56,7 +56,7 @@ export function ChatInputGroup({
           size="icon-xs"
           onClick={() => {
             if (!disabled && value.trim()) {
-              onSubmit()
+              onSubmit(value)
             }
           }}
           disabled={disabled}
