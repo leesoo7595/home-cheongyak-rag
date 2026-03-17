@@ -18,12 +18,18 @@ export async function POST(request: NextRequest) {
   const body = (await request.json()) as MessageBody
 
   if (!body.conversationId) {
-    return NextResponse.json({ error: 'conversationId is required' }, { status: 400 })
+    return NextResponse.json(
+      { error: 'conversationId is required' },
+      { status: 400 },
+    )
   }
 
   const conversation = loadConversations().get(body.conversationId)
   if (!conversation) {
-    return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
+    return NextResponse.json(
+      { error: 'Conversation not found' },
+      { status: 404 },
+    )
   }
 
   let contextText = ''
@@ -34,7 +40,8 @@ export async function POST(request: NextRequest) {
         `- 문서 내 청크 ${h.chunkIndex} : ${h.text}\n- 청크 ${h.chunkIndex}의 페이지 출처 : ${h.pageNumber}\n\n`,
     )
     contextText =
-      '- 답변은 아래 검색된 문서에서 찾아서 합니다.\n### 검색된 문서:\n' + context.join('\n\n')
+      '- 답변은 아래 검색된 문서에서 찾아서 합니다.\n### 검색된 문서:\n' +
+      context.join('\n\n')
   }
 
   const message: Message = {

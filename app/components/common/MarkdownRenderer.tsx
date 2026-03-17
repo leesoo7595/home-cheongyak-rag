@@ -10,7 +10,6 @@ export function MarkdownRenderer({
   onPageChange?: (page: number) => void
 }) {
   const md = anchorifyPageRefs(content)
-  console.log('MarkdownRenderer content:', md)
   return (
     <div className="prose prose-neutral dark:prose-invert max-w-none">
       <ReactMarkdown
