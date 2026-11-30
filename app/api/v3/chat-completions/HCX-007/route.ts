@@ -25,20 +25,55 @@ const SYSTEM_PROMPT = `- AI는 한국의 주택청약 및 임대주택 공고를
 - 주택청약 및 임대주택 외의 질문, 예를 들어 날씨를 물어볼 경우, 주택청약 및 임대주택 관련 질문이 아니므로 답변 불가하다고 해야합니다.
 `
 
-type Message = { role: string; content: string }
+type Message = { role: 'user' | 'assistant'; content: string }
+
+function badRequest() {
+  return Response.json({ error: 'Invalid request body' }, { status: 400 })
+}
+
+function parseMessages(value: unknown): Message[] | null {
+  if (typeof value !== 'object' || value === null || !('messages' in value)) {
+    return null
+  }
+
+  const messages = value.messages
+  if (!Array.isArray(messages)) return null
+
+  const parsed: Message[] = []
+  for (const message of messages) {
+    if (typeof message !== 'object' || message === null || !('role' in message) || !('content' in message)) {
+      return null
+    }
+    if (typeof message.content !== 'string') return null
+    if (message.role === 'system') continue
+    if (message.role !== 'user' && message.role !== 'assistant') return null
+
+    parsed.push({ role: message.role, content: message.content })
+  }
+
+  return parsed
+}
 
 export async function POST(request: NextRequest) {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return badRequest()
+  }
+
+  const messages = parseMessages(body)
+  if (!messages) return badRequest()
+
   const apiToken = process.env.CLOVA_API_TOKEN
   if (!apiToken) {
     return new Response('CLOVA_API_TOKEN is not set', { status: 500 })
   }
 
-  const bodyJson = (await request.json()) as { messages: Message[] } & Record<string, unknown>
-
-  if (bodyJson.messages[0]?.role !== 'system') {
-    bodyJson.messages.unshift({ role: 'system', content: SYSTEM_PROMPT })
+  const bodyJson = {
+    messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+    maxCompletionTokens: 30000,
   }
-  bodyJson.maxCompletionTokens = 30000
 
   const upstream = await fetch(CLOVA_BASE_URL + CLOVA_CHAT_PATH, {
     method: 'POST',
