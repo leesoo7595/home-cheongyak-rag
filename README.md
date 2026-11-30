@@ -4,9 +4,44 @@
 ![무제](https://github.com/user-attachments/assets/53d1499a-7114-4e86-ba7d-be2d24713e1a)
 
 
-주택청약공고 PDF를 업로드하면 페이지 단위로 텍스트를 추출하고, 이를 청킹·임베딩하여 OpenSearch 에 저장한 뒤 사용자가 질문하면 관련 청크를 벡터 검색하여 답변을 생성하는 **RAG 기반 Q&A 서비스**입니다.
+주택청약공고 PDF를 업로드하면 문서 내용을 검색해 질문에 답하는 **RAG 기반 Q&A 서비스**입니다. 답변은 검색된 공고 내용을 근거로 생성하고, 출처 페이지를 표시합니다.
 
-Next.js(Route Handler), OpenSearch, bge-m3 임베딩 모델 기반으로 구현되었습니다.
+Next.js Route Handler, OpenSearch, bge-m3 임베딩 모델을 사용합니다. 채팅 모델은 HyperCLOVA X HCX-007입니다.
+
+## 처리 흐름
+
+1. PDF를 업로드하면 대화 ID를 만들고 PDF 파일을 저장합니다.
+2. PDF에서 페이지별 텍스트를 추출하고 페이지 안에서 청크로 나눕니다.
+3. 각 청크를 bge-m3로 임베딩해 OpenSearch에 페이지 번호와 함께 저장합니다.
+4. 질문을 임베딩해 해당 대화의 문서에서 관련 청크를 검색합니다.
+5. 검색 문서와 대화 내용을 HCX-007에 보내고, 스트리밍 답변을 화면에 표시합니다.
+6. 답변의 페이지 출처를 선택하면 PDF 뷰어가 해당 페이지로 이동합니다.
+
+청킹 값은 페이지별 최대 1,000자, 겹치는 구간 200자입니다. 청크에는 원본 페이지 번호를 보존합니다.
+
+## 폴더 구조
+
+```text
+app/
+├── api/                  # 대화, PDF, 메시지 및 채팅 API
+├── components/           # 공통 UI와 레이아웃
+├── features/chat/        # 채팅 화면, 요청, 훅과 유틸리티
+├── contexts/             # PDF 뷰어 상태
+└── lib/                  # 공통 유틸리티와 HTTP 클라이언트
+server/services/
+├── rag.ts                # PDF 색인 및 OpenSearch 검색
+└── storage.ts            # 대화와 메시지 파일 저장
+```
+
+## 작성 배경과 설계 판단
+
+<!-- 작성 필요: 서비스가 만들어진 배경을 작성하세요. -->
+
+<!-- 작성 필요: 기술 및 설계 선택의 근거를 작성하세요. -->
+
+## 예시 데이터 글자 수
+
+과거 대화 4턴과 현재 질문으로 이루어진 5턴 예시에서 각 질문의 검색 문서 context를 10,000자로 두면, 요청 content는 기존 방식의 50,018자에서 과거 질문 context를 제외한 10,018자가 됩니다. 이 값은 테스트 예시 데이터 글자 수이며 토큰 수나 성능 측정치가 아닙니다.
 
 ## 🧪 Development Setup
 
@@ -62,6 +97,8 @@ PUT home-cheongyak-rag-v3
 
 ### App (Next.js)
 
+필수 환경 변수는 OpenSearch 연결 정보, 임베딩 API URL·키, CLOVA API 토큰입니다. OpenSearch TLS 인증서 검증은 기본으로 켜져 있으며, 자체 인증서 환경에서만 `OPENSEARCH_TLS_REJECT_UNAUTHORIZED=false`로 끌 수 있습니다.
+
 ```bash
 export OPENSEARCH_HOST=<OPENSEARCH_HOST>
 export OPENSEARCH_USER=<OPENSEARCH_USER>
@@ -74,3 +111,19 @@ export CLOVA_API_TOKEN=<CLOVA_API_TOKEN starting with 'nv-...'>
 npm install
 npm run dev
 ```
+
+## 검증 명령
+
+```bash
+npm run lint
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+## 알려진 한계
+
+- 인증 및 사용자별 접근 제어가 구현되어 있지 않습니다.
+- 대화와 메시지는 `server/data` 아래 JSONL 파일에 저장됩니다.
+- PDF도 서버 로컬 파일 시스템에 저장되므로 여러 인스턴스 사이에 자동으로 공유되지 않습니다.
+- 검색 및 답변에는 OpenSearch, 임베딩 API, CLOVA API 연결이 필요합니다.
