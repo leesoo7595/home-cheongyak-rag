@@ -33,6 +33,10 @@ function getRagConfig(): RagConfig {
   }
 }
 
+export function shouldRejectUnauthorized(): boolean {
+  return process.env.OPENSEARCH_TLS_REJECT_UNAUTHORIZED !== 'false'
+}
+
 let opensearchClient: Client | null = null
 function getOpenSearchClient(config: RagConfig): Client {
   if (!opensearchClient) {
@@ -42,7 +46,7 @@ function getOpenSearchClient(config: RagConfig): Client {
         username: config.opensearchUser,
         password: config.opensearchPassword,
       },
-      ssl: { rejectUnauthorized: false },
+      ssl: { rejectUnauthorized: shouldRejectUnauthorized() },
       requestTimeout: 300_000,
     })
   }
