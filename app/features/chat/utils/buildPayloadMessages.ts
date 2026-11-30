@@ -1,5 +1,5 @@
 import { MessageResponse } from '../api.types'
-import {
+import type {
   ChatCompletionsRequestMessage,
   ChatCompletionsRole,
 } from '../chat-completions.types'
@@ -15,7 +15,7 @@ export function buildPayloadMessages({
 }): ChatCompletionsRequestMessage[] {
   const historyMessages = messages.map((m) => ({
     role: m.role,
-    content: m.role === 'user' ? m.content + m.context : m.content,
+    content: m.content,
   }))
   return [
     ...historyMessages,
