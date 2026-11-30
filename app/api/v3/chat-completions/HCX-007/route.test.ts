@@ -71,4 +71,109 @@ describe('POST HCX-007 chat completions', () => {
     expect(response.status).toBe(400)
     expect(mockedFetch).not.toHaveBeenCalled()
   })
+
+  it('rejects a request body over 1,000,000 characters before parsing it', async () => {
+    const response = await POST(makeRequest('x'.repeat(1_000_001)))
+
+    expect(response.status).toBe(413)
+    expect(mockedFetch).not.toHaveBeenCalled()
+  })
+
+  it('accepts a request body at the 1,000,000-character limit', async () => {
+    const base = JSON.stringify({ messages: [], padding: '' })
+    const body = JSON.stringify({ messages: [], padding: 'x'.repeat(1_000_000 - base.length) })
+
+    expect(body).toHaveLength(1_000_000)
+    const response = await POST(makeRequest(body))
+
+    expect(response.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
+
+  it('rejects more than 200 messages and accepts exactly 200', async () => {
+    const tooMany = await POST(
+      makeRequest(JSON.stringify({ messages: Array.from({ length: 201 }, () => ({ role: 'user', content: '' })) })),
+    )
+    expect(tooMany.status).toBe(413)
+    expect(mockedFetch).not.toHaveBeenCalled()
+
+    const atLimit = await POST(
+      makeRequest(JSON.stringify({ messages: Array.from({ length: 200 }, () => ({ role: 'user', content: '' })) })),
+    )
+    expect(atLimit.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
+
+  it('rejects content over 100,000 characters and accepts exactly 100,000', async () => {
+    const tooLong = await POST(
+      makeRequest(JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(100_001) }] })),
+    )
+    expect(tooLong.status).toBe(413)
+    expect(mockedFetch).not.toHaveBeenCalled()
+
+    const atLimit = await POST(
+      makeRequest(JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(100_000) }] })),
+    )
+    expect(atLimit.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
+
+  it('rejects total content over 200,000 characters and accepts exactly 200,000', async () => {
+    const tooLong = await POST(
+      makeRequest(
+        JSON.stringify({
+          messages: [
+            { role: 'user', content: 'x'.repeat(100_000) },
+            { role: 'assistant', content: 'y'.repeat(100_000) },
+            { role: 'user', content: 'z' },
+          ],
+        }),
+      ),
+    )
+    expect(tooLong.status).toBe(413)
+    expect(mockedFetch).not.toHaveBeenCalled()
+
+    const atLimit = await POST(
+      makeRequest(
+        JSON.stringify({
+          messages: [
+            { role: 'user', content: 'x'.repeat(100_000) },
+            { role: 'assistant', content: 'y'.repeat(100_000) },
+          ],
+        }),
+      ),
+    )
+    expect(atLimit.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
+
+  it('does not count discarded client system messages toward total content', async () => {
+    const response = await POST(
+      makeRequest(
+        JSON.stringify({
+          messages: [
+            { role: 'system', content: 's'.repeat(100_000) },
+            { role: 'user', content: 'u'.repeat(100_000) },
+            { role: 'assistant', content: 'a'.repeat(100_000) },
+          ],
+        }),
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
+
+  it('accepts a typical conversation with ten approximately 1,000-character search documents', async () => {
+    const response = await POST(
+      makeRequest(
+        JSON.stringify({
+          messages: [{ role: 'user', content: Array.from({ length: 10 }, (_, index) => `문서 ${index} ${'x'.repeat(990)}`).join('\n') }],
+        }),
+      ),
+    )
+
+    expect(response.status).toBe(200)
+    expect(mockedFetch).toHaveBeenCalledOnce()
+  })
 })
